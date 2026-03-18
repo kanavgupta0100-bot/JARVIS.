@@ -1,0 +1,282 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>JARVIS Neural Hologram</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><style>
+body{
+margin:0;
+background:black;
+overflow:hidden;
+font-family:Arial;
+color:orange;
+}
+
+/* Top Text */
+#jarvisText{
+position:absolute;
+top:40px;
+left:50%;
+transform:translateX(-50%);
+font-size:18px;
+color:rgb(255,170,80);
+text-align:center;
+pointer-events:none;
+}
+
+/* Canvas Glow */
+canvas{
+display:block;
+filter: drop-shadow(0 0 6px orange) drop-shadow(0 0 12px orange);
+}
+
+/* ⚙️ SETTINGS BUTTON */
+#settingsBtn{
+position:fixed;
+bottom:20px;
+left:20px;
+width:50px;
+height:50px;
+border-radius:50%;
+border:1px solid orange;
+background:rgba(0,0,0,0.7);
+color:orange;
+font-size:22px;
+cursor:pointer;
+z-index:10;
+}
+
+/* POPUP */
+#settingsPopup{
+position:fixed;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+width:300px;
+background:#111;
+border:1px solid orange;
+border-radius:10px;
+padding:20px;
+display:none;
+z-index:20;
+color:white;
+}
+
+#settingsPopup h3{
+margin-top:0;
+color:orange;
+}
+
+#settingsPopup input{
+width:100%;
+padding:8px;
+margin:8px 0;
+background:black;
+border:1px solid orange;
+color:white;
+}
+
+#settingsPopup button{
+padding:8px 12px;
+margin-top:10px;
+border:none;
+cursor:pointer;
+}
+
+.saveBtn{
+background:orange;
+color:black;
+}
+
+.closeBtn{
+background:gray;
+color:white;
+margin-left:10px;
+}
+</style></head><body><canvas id="jarvis"></canvas>
+
+<div id="jarvisText">Initializing...</div><!-- ⚙️ BUTTON --><button id="settingsBtn">⚙️</button>
+
+<!-- POPUP --><div id="settingsPopup">
+<h3>Settings</h3><label>OpenRouter API Key</label>
+<input id="apiKey" placeholder="Paste API Key">
+
+<label>Model ID</label>
+<input id="modelId" placeholder="e.g. openai/gpt-3.5-turbo">
+
+<button class="saveBtn" onclick="saveSettings()">Save</button>
+<button class="closeBtn" onclick="closeSettings()">Close</button>
+
+</div><script>
+
+/* ===== CANVAS ===== */
+
+const canvas = document.getElementById("jarvis");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+let centerX, centerY;
+let particles=[];
+
+class Particle{
+constructor(radius){
+this.radius=radius*1.1;
+this.angle=Math.random()*Math.PI*2;
+this.speed=0.001+Math.random()*0.003;
+}
+update(){ this.angle+=this.speed; }
+draw(){
+centerX = canvas.width/2;
+centerY = canvas.height/2;
+
+let x=centerX+Math.cos(this.angle)*this.radius;
+let y=centerY+Math.sin(this.angle)*this.radius;
+
+ctx.beginPath();
+ctx.arc(x,y,2.2,0,Math.PI*2);
+ctx.fillStyle="rgb(255,140,0)";
+ctx.fill();
+
+return {x,y};
+}
+}
+
+/* Layers */
+for(let i=0;i<220;i++) particles.push(new Particle(Math.random()*90));
+for(let i=0;i<180;i++) particles.push(new Particle(90+Math.random()*120));
+for(let i=0;i<180;i++) particles.push(new Particle(210+Math.random()*120));
+
+function animate(){
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let pos=[];
+particles.forEach(p=>{
+p.update();
+pos.push(p.draw());
+});
+
+for(let i=0;i<pos.length;i++){
+for(let j=i+1;j<pos.length;j++){
+let dx=pos[i].x-pos[j].x;
+let dy=pos[i].y-pos[j].y;
+let dist=Math.sqrt(dx*dx+dy*dy);
+
+if(dist<70){
+ctx.beginPath();
+ctx.moveTo(pos[i].x,pos[i].y);
+ctx.lineTo(pos[j].x,pos[j].y);
+ctx.strokeStyle="rgba(255,160,0,0.35)";
+ctx.stroke();
+}
+}
+}
+
+requestAnimationFrame(animate);
+}
+animate();
+
+/* ===== JARVIS SYSTEM ===== */
+
+const textBox = document.getElementById("jarvisText");
+let jarvisActive=false;
+
+/* API STORAGE */
+let API_KEY = localStorage.getItem("jarvis_api") || "";
+let MODEL_ID = localStorage.getItem("jarvis_model") || "";
+
+/* Voice */
+function speak(text){
+textBox.innerText=text;
+
+let speech = new SpeechSynthesisUtterance(text);
+speech.rate=0.9;
+speech.pitch=0.8;
+
+speechSynthesis.cancel();
+speechSynthesis.speak(speech);
+}
+
+/* Intro */
+window.onload=()=>{
+setTimeout(()=>{
+speak("Allow me to introduce myself. I am Jarvis, a virtual artificial intelligence. I am here to assist you with a variety of tasks, twenty four hours a day, seven days a week.");
+textBox.innerText="Tap Anywhere To Activate";
+},1000);
+};
+
+/* Click */
+canvas.addEventListener("click",()=>{
+if(!jarvisActive){
+jarvisActive=true;
+speak("Jarvis activated");
+}else{
+jarvisActive=false;
+speak("Jarvis offline");
+setTimeout(()=>{
+textBox.innerText="Tap Anywhere To Activate";
+},2000);
+}
+});
+
+/* ===== SETTINGS ===== */
+
+const popup=document.getElementById("settingsPopup");
+
+document.getElementById("settingsBtn").onclick=()=>{
+popup.style.display="block";
+
+/* load saved values */
+document.getElementById("apiKey").value=API_KEY;
+document.getElementById("modelId").value=MODEL_ID;
+};
+
+function closeSettings(){
+popup.style.display="none";
+}
+
+function saveSettings(){
+API_KEY=document.getElementById("apiKey").value;
+MODEL_ID=document.getElementById("modelId").value;
+
+/* SAVE */
+localStorage.setItem("jarvis_api",API_KEY);
+localStorage.setItem("jarvis_model",MODEL_ID);
+
+speak("Settings saved successfully");
+popup.style.display="none";
+}
+
+/* ===== AI CALL FUNCTION (READY) ===== */
+
+async function askJarvis(question){
+
+if(!API_KEY || !MODEL_ID){
+speak("Please configure API settings first");
+return;
+}
+
+let res = await fetch("https://openrouter.ai/api/v1/chat/completions",{
+method:"POST",
+headers:{
+"Authorization":"Bearer " + API_KEY,
+"Content-Type":"application/json"
+},
+body:JSON.stringify({
+model: MODEL_ID,
+messages:[{role:"user",content:question}]
+})
+});
+
+let data = await res.json();
+let reply = data.choices?.[0]?.message?.content || "No response";
+
+speak(reply);
+}
+
+</script></body>
+</html>
